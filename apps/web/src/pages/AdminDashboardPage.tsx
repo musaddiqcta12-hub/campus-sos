@@ -18,6 +18,7 @@ export function AdminDashboardPage() {
   const [abuse, setAbuse] = useState<any[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'live' | 'volunteers' | 'kits' | 'analytics' | 'ops'>('live');
   const [simZone, setSimZone] = useState('ENG-F2-Z3');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
@@ -204,8 +205,39 @@ export function AdminDashboardPage() {
         />
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-3">
-        <div className="space-y-5 lg:col-span-2">
+      <div className="mt-5 flex gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1">
+        {[
+          { id: 'live' as const, label: 'Live incidents', badge: overview?.activeIncidents.length ?? 0 },
+          { id: 'volunteers' as const, label: 'Volunteers', badge: `${overview?.volunteers.available ?? 0}/${overview?.volunteers.total ?? 0}` },
+          { id: 'kits' as const, label: 'First-aid kits', badge: `${overview?.kits.ok ?? 0}/${overview?.kits.total ?? 0}` },
+          { id: 'analytics' as const, label: 'Analytics', badge: `${analytics?.avgResponseSeconds ?? 0}s` },
+          { id: 'ops' as const, label: 'SMS & abuse', badge: sms.length },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition ${
+              tab === item.id
+                ? 'bg-sos text-white'
+                : 'text-muted hover:bg-raised hover:text-cream'
+            }`}
+          >
+            {item.label}
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[9px] ${
+                tab === item.id ? 'bg-white/20 text-white' : 'bg-ink text-muted'
+              }`}
+            >
+              {item.badge}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className={`mt-5 grid gap-5 ${tab === 'live' ? 'lg:grid-cols-3' : 'lg:grid-cols-1'}`}>
+        {tab === 'live' && (
+          <div className="space-y-5 lg:col-span-2">
           <section className="rounded-2xl border border-line bg-panel p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-black uppercase tracking-wider text-muted">
@@ -414,9 +446,14 @@ export function AdminDashboardPage() {
             </section>
           )}
         </div>
+        )}
 
         <div className="space-y-5">
-          <section className="rounded-2xl border border-line bg-panel p-5">
+          <section
+            className={`rounded-2xl border border-line bg-panel p-5 ${
+              tab !== 'live' && tab !== 'ops' ? 'hidden' : ''
+            }`}
+          >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-black uppercase tracking-wider text-muted">
                 {t('simulator')}
@@ -502,7 +539,11 @@ export function AdminDashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-line bg-panel p-5">
+          <section
+            className={`rounded-2xl border border-line bg-panel p-5 ${
+              tab !== 'analytics' && tab !== 'live' ? 'hidden' : ''
+            }`}
+          >
             <h2 className="text-sm font-black uppercase tracking-wider text-muted">{t('analytics')}</h2>
             <div className="mt-4 flex items-end justify-between">
               <div>
@@ -566,15 +607,41 @@ export function AdminDashboardPage() {
             <p className="mt-3 text-[10px] text-muted">
               {analytics?.totalIncidents ?? 0} incidents · {Math.round((analytics?.acceptanceRate ?? 0) * 100)}% accepted
             </p>
+            {(analytics?.byType.length ?? 0) > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {analytics?.byType.map((row) => (
+                  <span
+                    key={row.type}
+                    className="rounded-full border border-line bg-ink px-2 py-1 text-[9px] font-semibold text-muted"
+                  >
+                    {row.type} · {row.count}
+                  </span>
+                ))}
+              </div>
+            )}
           </section>
 
-          <section className="rounded-2xl border border-line bg-panel p-5">
+          <section
+            className={`rounded-2xl border border-line bg-panel p-5 ${
+              tab !== 'volunteers' && tab !== 'live' ? 'hidden' : ''
+            }`}
+          >
             <h2 className="text-sm font-black uppercase tracking-wider text-muted">{t('volunteers')}</h2>
-            <div className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
+            <p className="mt-1 text-[11px] text-muted">
+              Security can put responders on or off duty here. {overview?.volunteers.available ?? 0} of{' '}
+              {overview?.volunteers.total ?? 0} are currently available.
+            </p>
+            <div
+              className={
+                tab === 'volunteers'
+                  ? 'mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3'
+                  : 'mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1'
+              }
+            >
               {volunteers.map((volunteer) => (
                 <div
                   key={volunteer.id}
-                  className="flex items-center justify-between rounded-lg border border-line bg-ink px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-line bg-ink px-3 py-2"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span
@@ -589,19 +656,49 @@ export function AdminDashboardPage() {
                       </p>
                     </div>
                   </div>
-                  {volunteer.activeAssignments > 0 && (
-                    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold text-amber-300">
-                      {volunteer.activeAssignments}
-                    </span>
-                  )}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {volunteer.activeAssignments > 0 && (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[9px] font-bold text-amber-300">
+                        {volunteer.activeAssignments}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        adminApi
+                          .updateVolunteer(volunteer.id, { isAvailable: !volunteer.isAvailable })
+                          .then(() => load())
+                      }
+                      className={`rounded-md px-2 py-1 text-[9px] font-bold ${
+                        volunteer.isAvailable
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : 'bg-zinc-800 text-zinc-400'
+                      }`}
+                    >
+                      {volunteer.isAvailable ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
           </section>
 
-          <section className="rounded-2xl border border-line bg-panel p-5">
+          <section
+            className={`rounded-2xl border border-line bg-panel p-5 ${
+              tab !== 'kits' ? 'hidden' : ''
+            }`}
+          >
             <h2 className="text-sm font-black uppercase tracking-wider text-muted">{t('kits')}</h2>
-            <div className="mt-3 space-y-1.5">
+            <p className="mt-1 text-[11px] text-muted">
+              Update a kit status when security checks it. LOW or MISSING kits are skipped by the route matcher.
+            </p>
+            <div
+              className={
+                tab === 'kits'
+                  ? 'mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3'
+                  : 'mt-3 space-y-1.5'
+              }
+            >
               {kits.map((kit) => (
                 <div
                   key={kit.id}
@@ -633,7 +730,11 @@ export function AdminDashboardPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-line bg-panel p-5">
+          <section
+            className={`rounded-2xl border border-line bg-panel p-5 ${
+              tab !== 'ops' ? 'hidden' : ''
+            }`}
+          >
             <h2 className="text-sm font-black uppercase tracking-wider text-muted">
               Escalation SMS
             </h2>

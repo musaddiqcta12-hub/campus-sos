@@ -401,6 +401,68 @@ api.get(
 );
 
 api.get(
+  '/volunteer/history',
+  authRequired,
+  asyncHandler(async (req: any, res) => {
+    const rows = await prisma.incidentAssignment.findMany({
+      where: {
+        volunteerId: req.user.id,
+        status: { in: ['ACCEPTED', 'DECLINED', 'TIMEOUT', 'CANCELLED'] },
+      },
+      include: {
+        incident: {
+          include: { zone: { include: { building: true } }, building: true },
+        },
+      },
+      orderBy: { alertedAt: 'desc' },
+      take: 25,
+    });
+
+    const accepted = rows.filter((row) => row.status === 'ACCEPTED');
+    const resolved = accepted.filter((row) => row.incident.status === 'RESOLVED');
+    const responseValues = accepted
+      .map((row) => row.incident.responseSeconds)
+      .filter((value): value is number => typeof value === 'number');
+    const avgResponseSeconds = responseValues.length
+      ? Math.round(responseValues.reduce((sum, value) => sum + value, 0) / responseValues.length)
+      : 0;
+
+    res.json({
+      stats: {
+        totalAssignments: rows.length,
+        accepted: accepted.length,
+        resolved: resolved.length,
+        avgResponseSeconds,
+      },
+      items: rows.map((row) => ({
+        assignmentId: row.id,
+        status: row.status,
+        wave: row.wave,
+        distanceMeters: row.distanceMeters,
+        etaSeconds: row.etaSeconds,
+        alertedAt: row.alertedAt,
+        respondedAt: row.respondedAt,
+        incident: {
+          publicId: row.incident.publicId,
+          type: row.incident.type,
+          status: row.incident.status,
+          createdAt: row.incident.createdAt,
+          acceptedAt: row.incident.acceptedAt,
+          resolvedAt: row.incident.resolvedAt,
+          responseSeconds: row.incident.responseSeconds,
+          zone: {
+            code: row.incident.zone.code,
+            name: row.incident.zone.name,
+            building: row.incident.zone.building.name,
+            floor: row.incident.floor,
+          },
+        },
+      })),
+    });
+  })
+);
+
+api.get(
   '/assignments/:id',
   authRequired,
   asyncHandler(async (req: any, res) => {

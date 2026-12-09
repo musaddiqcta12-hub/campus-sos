@@ -6,11 +6,54 @@ import { getAuth } from '../lib/api';
 export function AppShell() {
   useLocation();
   const auth = getAuth();
+  const isSecurity = auth?.user.role === 'ADMIN' || auth?.user.role === 'SECURITY';
+  const isVolunteer = auth?.user.role === 'VOLUNTEER';
 
   const linkClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-lg px-3 py-2 text-sm font-semibold transition ${
       isActive ? 'bg-raised text-cream' : 'text-muted hover:text-cream'
     }`;
+
+  const desktopNav = isSecurity ? (
+    <>
+      <NavLink to="/" className={linkClass} end>
+        Home
+      </NavLink>
+      <NavLink to="/admin" className={linkClass} end>
+        Security console
+      </NavLink>
+      <NavLink to="/admin/qr" className={linkClass}>
+        QR posters
+      </NavLink>
+    </>
+  ) : isVolunteer ? (
+    <>
+      <NavLink to="/" className={linkClass} end>
+        Home
+      </NavLink>
+      <NavLink to="/volunteer" className={linkClass}>
+        Volunteer HQ
+      </NavLink>
+      <a href="/#report" className="rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:text-cream">
+        Report emergency
+      </a>
+    </>
+  ) : (
+    <>
+      <NavLink to="/" className={linkClass} end>
+        Home
+      </NavLink>
+      <a href="/#report" className="rounded-lg px-3 py-2 text-sm font-semibold text-muted hover:text-cream">
+        Report emergency
+      </a>
+      <NavLink to="/volunteer/login" className={linkClass}>
+        Volunteer
+      </NavLink>
+      <NavLink to="/admin/login" className={linkClass}>
+        Security
+      </NavLink>
+    </>
+  );
 
   return (
     <div className="min-h-screen bg-ink text-cream">
@@ -19,22 +62,7 @@ export function AppShell() {
       <header className="sticky top-0 z-40 border-b border-line/80 bg-ink/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Brand />
-          <nav className="hidden items-center gap-1 md:flex">
-            <NavLink to="/" className={linkClass} end>
-              Home
-            </NavLink>
-            <NavLink to="/volunteer" className={linkClass}>
-              Volunteers
-            </NavLink>
-            <NavLink to="/admin" className={linkClass}>
-              Security
-            </NavLink>
-            {auth && (
-              <NavLink to="/admin/qr" className={linkClass}>
-                QR posters
-              </NavLink>
-            )}
-          </nav>
+          <nav className="hidden items-center gap-1 md:flex">{desktopNav}</nav>
           <div className="flex items-center gap-2">
             <LocaleSwitch />
             {!auth ? (
@@ -46,13 +74,19 @@ export function AppShell() {
               </Link>
             ) : (
               <Link
-                to={auth.user.role === 'ADMIN' || auth.user.role === 'SECURITY' ? '/admin' : '/volunteer'}
+                to={isSecurity ? '/admin' : '/volunteer'}
                 className="hidden rounded-lg border border-line bg-raised px-3 py-2 text-sm font-semibold text-cream hover:border-zinc-500 sm:inline-flex"
               >
                 {auth.user.name.split(' ')[0]}
               </Link>
             )}
           </div>
+        </div>
+
+        <div className="border-t border-line/60 bg-ink/70 md:hidden">
+          <nav className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-2 py-1.5 [scrollbar-width:none]">
+            {desktopNav}
+          </nav>
         </div>
       </header>
 

@@ -10,7 +10,8 @@ import {
 } from '../lib/api';
 import { connectSocket } from '../lib/socket';
 import { enablePushNotifications } from '../lib/push';
-import type { ActiveAssignment, User, Zone } from '../types';
+import { Countdown } from '../components/Countdown';
+import type { ActiveAssignment, User, VolunteerHistory, Zone } from '../types';
 
 export function VolunteerHomePage() {
   const { t } = useI18n();
@@ -18,6 +19,7 @@ export function VolunteerHomePage() {
   const [auth] = useState<AuthState | null>(() => getAuth());
   const [user, setUser] = useState<User | null>(auth?.user ?? null);
   const [assignments, setAssignments] = useState<ActiveAssignment[]>([]);
+  const [history, setHistory] = useState<VolunteerHistory | null>(null);
   const [zones, setZones] = useState<Zone[]>([]);
   const [selectedZone, setSelectedZone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,10 +39,15 @@ export function VolunteerHomePage() {
 
   async function load() {
     try {
-      const [me, zoneList] = await Promise.all([volunteerApi.me(), zoneApi.list()]);
+      const [me, zoneList, historyData] = await Promise.all([
+        volunteerApi.me(),
+        zoneApi.list(),
+        volunteerApi.history(),
+      ]);
       setUser(me.user);
       setAssignments(me.assignments);
       setZones(zoneList);
+      setHistory(historyData);
       if (!selectedZone) {
         const current = zoneList.find((z) => z.id === me.user.lastZoneId);
         if (current) setSelectedZone(current.code);
@@ -61,6 +68,7 @@ export function VolunteerHomePage() {
     if (!token) return;
     const socket = connectSocket(token);
     socket.on('alert:new', (payload: any) => {
+      if ('vibrate' in navigator) navigator.vibrate?.([300, 120, 300, 120, 500]);
       if (payload?.assignmentId) navigate(`/volunteer/alert/${payload.assignmentId}`);
     });
     socket.on('alert:cancelled', () => load());
@@ -158,12 +166,13 @@ export function VolunteerHomePage() {
     <div className="mx-auto max-w-4xl py-8 sm:py-12">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-sos">{t('volunteerHome')}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-sos">Volunteer HQ</p>
           <h1 className="mt-2 text-3xl font-black">{user.name}</h1>
           <p className="mt-1 text-sm text-muted">
             {user.training.replace('_', ' ')} · {user.languages.split(',').join(' / ')} ·{' '}
             {user.role === 'SECURITY' ? 'Campus security' : 'Volunteer'}
           </p>
+          <p className="mt-1 text-xs text-muted">Review alerts, grab the nearest kit, reach the victim.</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -182,10 +191,27 @@ export function VolunteerHomePage() {
         </div>
       </div>
 
+      <div className="mt-5 grid grid-cols-3 gap-2">
+        <div className="rounded-xl border border-line bg-panel p-3 text-center">
+          <div className="text-xl font-black text-cream">{history?.stats.accepted ?? 0}</div>
+          <div className="text-[9px] uppercase tracking-wider text-muted">Accepted</div>
+        </div>
+        <div className="rounded-xl border border-line bg-panel p-3 text-center">
+          <div className="text-xl font-black text-emerald-400">{history?.stats.resolved ?? 0}</div>
+          <div className="text-[9px] uppercase tracking-wider text-muted">Resolved</div>
+        </div>
+        <div className="rounded-xl border border-line bg-panel p-3 text-center">
+          <div className="text-xl font-black text-amber-300">
+            {history?.stats.avgResponseSeconds ? `${history.stats.avgResponseSeconds}s` : '—'}
+          </div>
+          <div className="text-[9px] uppercase tracking-wider text-muted">Avg response</div>
+        </div>
+      </div>
+
       {alert && (
         <Link
           to={`/volunteer/alert/${alert.assignmentId}`}
-          className="mt-6 block animate-pulseRing rounded-2xl border border-sos/50 bg-sos/15 p-5"
+          className="mt-4 block animate-pulseRing rounded-2xl border border-sos/50 bg-sos/15 p-5"
         >
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -199,7 +225,16 @@ export function VolunteerHomePage() {
                 {alert.incident.distanceMeters} m {t('distanceAway')} · {t('eta')} {alert.incident.etaSeconds}s
               </p>
             </div>
-            <span className="text-2xl text-sos">→</span>
+            <div className="text-right">
+              {alert.status === 'ALERTED' ? (
+                <Countdown deadline={alert.expiresAt} compact />
+              ) : (
+                <span className="rounded-full bg-emerald-500/20 px-2 py-1 text-[10px] font-bold text-emerald-200">
+                  On route
+                </span>
+              )}
+              <div className="mt-2 text-2xl text-sos">→</div>
+            </div>
           </div>
         </Link>
       )}
@@ -373,6 +408,89 @@ export function VolunteerHomePage() {
           </div>
         )}
       </section>
+
+      <section className="mt-4 rounded-2xl border border-line bg-panel p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted">
+              My recent responses
+            </p>
+            <p className="mt-1 text-xs text-muted">Your last 25 alerts, newest first.</p>
+          </div>
+          <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">
+            {history?.stats.totalAssignments ?? 0} total
+          </span>
+        </div>
+
+        {history && history.items.length > 0 ? (
+          <div className="mt-4 space-y-2">
+            {history.items.slice(0, 8).map((item) => {
+              const tone =
+                item.status === 'ACCEPTED'
+                  ? 'border-emerald-500/25 bg-emerald-500/10'
+                  : item.status === 'TIMEOUT'
+                    ? 'border-amber-500/25 bg-amber-500/10'
+                    : 'border-line bg-ink';
+              return (
+                <div key={item.assignmentId} className={`rounded-xl border px-4 py-3 ${tone}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold">
+                        {t(item.incident.type.toLowerCase())} · {item.incident.zone.name}
+                      </p>
+                      <p className="truncate text-[10px] text-muted">
+                        {item.incident.zone.building} · Floor {item.incident.zone.floor} ·{' '}
+                        {relativeTime(item.alertedAt)}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
+                        item.status === 'ACCEPTED'
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : item.status === 'TIMEOUT'
+                            ? 'bg-amber-500/15 text-amber-300'
+                            : 'bg-zinc-800 text-zinc-400'
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-muted">
+                    <span>{item.distanceMeters} m away</span>
+                    <span>{item.incident.status}</span>
+                    {item.incident.responseSeconds != null && (
+                      <span>Response {item.incident.responseSeconds}s</span>
+                    )}
+                    {item.status === 'ACCEPTED' &&
+                      ['ACCEPTED', 'ALERTING', 'ESCALATED'].includes(item.incident.status) && (
+                        <Link
+                          to={`/volunteer/alert/${item.assignmentId}`}
+                          className="ml-auto font-bold text-sos"
+                        >
+                          Open route →
+                        </Link>
+                      )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="mt-4 rounded-xl border border-dashed border-line bg-ink p-5 text-sm text-muted">
+            No responses yet. Your accepted, declined and timed-out alerts will appear here.
+          </div>
+        )}
+      </section>
     </div>
   );
+}
+
+function relativeTime(value: string): string {
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000));
+  if (seconds < 60) return `${seconds}s ago`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return new Date(value).toLocaleDateString();
 }

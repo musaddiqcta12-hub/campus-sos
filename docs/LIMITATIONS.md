@@ -34,6 +34,10 @@ platform.
 - Seed script removes obsolete buildings/zones/kits instead of only upserting
   over them.
 - PWA ships 192/512 PNG icons and an Apple touch icon.
+- Role-based portals: public zone picker + recent request tracking, Volunteer HQ
+  with stats/history, and a tabbed security command console.
+- Volunteers can only go off duty after their active alert is resolved/declined;
+  security can toggle responders on/off duty.
 - CI workflow runs install, Prisma push, seed, unit tests and both builds.
 - Privacy/emergency-limits page at `/privacy` and an explicit “not a replacement
   for 112” notice.
@@ -71,6 +75,11 @@ platform.
   The live socket remains the primary channel.
 - **QR scanning is not geofenced**: a photographed poster can be scanned from
   anywhere.
+- **Recent request tokens** for the public portal are stored in this browser’s
+  `localStorage` so the user can track them; the page offers a clear-history
+  button. Anyone with device access could see them.
+- **Admin and security share the same console permissions**; there is no
+  per-action RBAC split (e.g. security cannot be blocked from QR generation).
 - **Volunteer training is self-declared**; there is no certification verification
   or expiry.
 - **Harassment/fire/medical** share one matching pool; no specialist responder

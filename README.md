@@ -15,8 +15,10 @@ Built as a hackathon-ready full-stack app: React + Vite + TypeScript + Tailwind 
 - Auto-escalation: wave 2 after 20 s, then security + ambulance SMS (mock by default)
 - Accepting volunteer gets nearest kit, distance, ETA, Leaflet route and step-by-step instructions
 - Reporter live status: helpers alerted → accepted → ETA → kit → resolved, with WebSocket + 3 s polling fallback
-- Volunteer availability, zone/GPS location, active alerts, Web Push subscription
-- Admin console: live map, incident list, assignments, indoor floor plan, resolve / false alarm / manual escalate
+- Public emergency portal: pick building/floor/zone, send an alert, track recent requests on this device
+- Volunteer HQ: 20 s alert countdown, availability, GPS/zone, response stats, full assignment history
+- Security command console tabs: Live incidents, Volunteers, First-aid kits, Analytics, SMS & abuse
+- Admin console: live map, incident list, assignments, indoor floor plan, resolve / false alarm / manual escalate, responder on/off duty
 - First-aid kit inventory with OK / LOW / MISSING
 - QR poster generator with print view and server-side PDF
 - Response analytics vs the 9-minute (540 s) baseline
@@ -24,6 +26,30 @@ Built as a hackathon-ready full-stack app: React + Vite + TypeScript + Tailwind 
 - Anti-spam: rate limit, dedupe, false-alarm block; privacy: zone-level location, no location history, hashed IPs
 - EN / हिंदी / ಕನ್ನಡ language switch
 - 10 unit tests + end-to-end smoke script
+
+---
+
+## The three role domains
+
+### 1. Public reporter portal — no login
+- Landing page has a **building → floor → zone** picker, so a person can send an alert even without scanning the poster.
+- Emergency type, note, live status, kit distance, ETA, cancel, call security/112.
+- **Recent requests** are stored on this device only, with a one-click clear; each card opens the live status.
+- QR posters still open the same flow with the zone pre-filled.
+
+### 2. Volunteer HQ — `/volunteer`
+- On/off duty, zone or GPS location, Web Push, active-alert countdown.
+- One tap into the alert → Accept/Decline → nearest kit route → Mark resolved.
+- **Response stats:** accepted, resolved, average response.
+- **Full assignment history:** accepted, declined, timed-out and cancelled alerts with incident status.
+- Nav is volunteer-only: Home / Volunteer HQ / Report emergency.
+
+### 3. Security command console — `/admin`
+- Tabs: **Live incidents · Volunteers · First-aid kits · Analytics · SMS & abuse**.
+- Live incident map, floor plan, assignment waves, resolve/false alarm/manual escalate.
+- Security can put responders **on/off duty** directly.
+- Kit status management, daily/p50/p90 analytics, escalation SMS outbox, blocked reporters with unblock.
+- Separate **QR poster generator** at `/admin/qr`.
 
 ---
 

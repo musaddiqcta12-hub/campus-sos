@@ -8,6 +8,7 @@ import type {
   PublicIncident,
   User,
   VolunteerAlert,
+  VolunteerHistory,
   Zone,
 } from '../types';
 
@@ -171,6 +172,9 @@ export const volunteerApi = {
   me() {
     return request<{ user: User; assignments: ActiveAssignment[] }>('/api/volunteer/me');
   },
+  history() {
+    return request<VolunteerHistory>('/api/volunteer/history');
+  },
   setStatus(body: {
     isAvailable?: boolean;
     lat?: number;
@@ -223,6 +227,9 @@ export const adminApi = {
   },
   volunteers() {
     return request<AdminVolunteer[]>('/api/admin/volunteers');
+  },
+  updateVolunteer(id: string, body: { isAvailable?: boolean; training?: string }) {
+    return request<AdminVolunteer>(`/api/admin/volunteers/${id}`, { method: 'PATCH', body });
   },
   kits() {
     return request<any[]>('/api/admin/kits');

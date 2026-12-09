@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useI18n } from '../lib/i18n';
 import { getClientId, reporterApi, zoneApi } from '../lib/api';
+import { addRecentIncident } from '../lib/recent';
 import type { IncidentType, Zone } from '../types';
 
 const TYPES: { value: IncidentType; icon: string; color: string }[] = [
@@ -48,6 +49,14 @@ export function ReportPage() {
         clientId: getClientId(),
       });
       sessionStorage.setItem(`sos-token-${result.publicId}`, result.accessToken);
+      addRecentIncident({
+        publicId: result.publicId,
+        token: result.accessToken,
+        type,
+        zone: zone.name,
+        building: zone.building.name,
+        createdAt: result.incident.createdAt,
+      });
       navigate(`/s/${result.publicId}?t=${encodeURIComponent(result.accessToken)}`);
     } catch (err: any) {
       setError(err.message ?? t('error'));

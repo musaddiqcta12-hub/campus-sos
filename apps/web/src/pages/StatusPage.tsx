@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useI18n } from '../lib/i18n';
 import { reporterApi } from '../lib/api';
+import { addRecentIncident, findRecentIncident } from '../lib/recent';
 import { connectSocket, subscribeToIncident } from '../lib/socket';
 import { Countdown } from '../components/Countdown';
 import { StatusPill } from '../components/StatusPill';
@@ -18,7 +19,11 @@ export function StatusPage() {
   const { publicId = '' } = useParams();
   const [searchParams] = useSearchParams();
   const { t } = useI18n();
-  const token = searchParams.get('t') ?? sessionStorage.getItem(`sos-token-${publicId}`) ?? '';
+  const token =
+    searchParams.get('t') ??
+    sessionStorage.getItem(`sos-token-${publicId}`) ??
+    findRecentIncident(publicId)?.token ??
+    '';
 
   const [incident, setIncident] = useState<PublicIncident | null>(null);
   const [error, setError] = useState('');
@@ -42,6 +47,17 @@ export function StatusPage() {
     try {
       const data = await reporterApi.get(publicId, token);
       setIncident(data);
+      const existing = findRecentIncident(data.publicId);
+      if (!existing || existing.token !== token) {
+        addRecentIncident({
+          publicId: data.publicId,
+          token,
+          type: data.type,
+          zone: data.zone.name,
+          building: data.zone.building,
+          createdAt: data.createdAt,
+        });
+      }
       setError('');
     } catch (err: any) {
       setError(err.message ?? t('error'));

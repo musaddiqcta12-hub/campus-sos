@@ -146,6 +146,36 @@ export interface ActiveAssignment extends VolunteerAlert {
   status: 'ALERTED' | 'ACCEPTED';
 }
 
+export interface VolunteerHistoryItem {
+  assignmentId: string;
+  status: 'ACCEPTED' | 'DECLINED' | 'TIMEOUT' | 'CANCELLED';
+  wave: number;
+  distanceMeters: number;
+  etaSeconds: number;
+  alertedAt: string;
+  respondedAt: string | null;
+  incident: {
+    publicId: string;
+    type: IncidentType;
+    status: IncidentStatus;
+    createdAt: string;
+    acceptedAt: string | null;
+    resolvedAt: string | null;
+    responseSeconds: number | null;
+    zone: { code: string; name: string; building: string; floor: number };
+  };
+}
+
+export interface VolunteerHistory {
+  stats: {
+    totalAssignments: number;
+    accepted: number;
+    resolved: number;
+    avgResponseSeconds: number;
+  };
+  items: VolunteerHistoryItem[];
+}
+
 export interface Analytics {
   windowDays: number;
   totalIncidents: number;
