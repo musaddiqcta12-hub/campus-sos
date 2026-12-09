@@ -28,6 +28,7 @@ export function AdminQrPage() {
   const [qrZones, setQrZones] = useState<QrZone[]>([]);
   const [images, setImages] = useState<Record<string, string>>({});
   const [buildingName, setBuildingName] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -68,6 +69,7 @@ export function AdminQrPage() {
       .then(async (result) => {
         setQrZones(result.zones);
         setBuildingName(result.building.name);
+        setBaseUrl(result.baseUrl);
         const pairs = await Promise.all(
           result.zones.map(async (zone) => [
             zone.code,
@@ -180,6 +182,12 @@ export function AdminQrPage() {
         <div className="ml-auto text-right text-[11px] text-muted">
           <p className="font-bold text-cream">{qrZones.length} posters</p>
           <p>{t('posterHint')}</p>
+          <p className="mt-1 font-mono text-[10px] text-zinc-500">QR base: {baseUrl}</p>
+          {/localhost|127\.0\.0\.1/.test(baseUrl) && (
+            <p className="mt-1 max-w-xs text-[10px] text-amber-300">
+              Phone scanning will fail while this is localhost. Open the admin console on your LAN IP or HTTPS and regenerate.
+            </p>
+          )}
         </div>
       </div>
 

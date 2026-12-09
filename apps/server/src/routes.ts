@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 import { env } from './env';
 import { prisma } from './db';
 import { adminRequired, authRequired, comparePassword, signToken } from './lib/auth';
 import { ApiError, asyncHandler } from './lib/http';
 import { haversineMeters } from './lib/geo';
-import { hashIp } from './lib/rateLimit';
+import { hashIp, rateLimit } from './lib/rateLimit';
 import { getVapidPublicKey, sendPushToUser } from './lib/push';
 import { getAnalytics } from './lib/analytics';
 import { buildPosterPdf, zonePublicUrl } from './lib/qr';
@@ -31,6 +32,29 @@ import {
 } from './services/incidents';
 
 export const api = Router();
+
+// A valid bcrypt hash used to equalise timing when the email does not exist.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('campus-sos-dummy-password', 10);
+
+function publicBaseUrl(req: any): string {
+  const configured = env.publicWebUrl.replace(/\/$/, '');
+  const candidate = typeof req.query.baseUrl === 'string' ? req.query.baseUrl.trim() : '';
+  let origin = '';
+
+  if (candidate) {
+    try {
+      const url = new URL(candidate);
+      if (url.protocol === 'http:' || url.protocol === 'https:') origin = url.origin;
+    } catch {
+      // fall through to configured value
+    }
+  }
+
+  const isLocal = (value: string) => /localhost|127\.0\.0\.1/.test(value);
+  if (origin && !isLocal(origin)) return origin;
+  if (configured && !isLocal(configured)) return configured;
+  return origin || configured;
+}
 
 const safeUser = (u: any) => ({
   id: u.id,
@@ -138,8 +162,22 @@ api.post(
       .object({ email: z.string().email(), password: z.string().min(1) })
       .parse(req.body);
 
-    const user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
-    if (!user || !(await comparePassword(body.password, user.passwordHash))) {
+    const ip = String(req.ip || req.socket.remoteAddress || 'unknown');
+    const email = body.email.toLowerCase();
+    const ipLimit = rateLimit(`login:ip:${ip}`, 50, 15 * 60 * 1000);
+    const emailLimit = rateLimit(`login:email:${email}`, 5, 15 * 60 * 1000);
+    if (!ipLimit.allowed || !emailLimit.allowed) {
+      throw new ApiError(429, 'RATE_LIMITED', 'Too many sign-in attempts. Try again in a few minutes.', {
+        retryAfterSeconds: Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds),
+      });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email } });
+    const valid = await comparePassword(
+      body.password,
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH
+    );
+    if (!user || !valid) {
       throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
     }
 
@@ -194,7 +232,7 @@ api.get(
 
     const token = req.headers['x-incident-token'];
     const isAdmin = req.user && (req.user.role === 'ADMIN' || req.user.role === 'SECURITY');
-    if (!isAdmin && !verifyIncidentToken(incident, token ? String(token) : undefined)) {
+    if (!isAdmin && !(await verifyIncidentToken(incident, token ? String(token) : undefined))) {
       throw new ApiError(401, 'UNAUTHORIZED', 'Invalid incident token.');
     }
 
@@ -252,30 +290,53 @@ api.patch(
       lastZoneId = zone.id;
     }
 
+    const data: any = {};
+    if (body.isAvailable !== undefined) data.isAvailable = body.isAvailable;
+
+    if (body.isAvailable === false) {
+      const active = await prisma.incidentAssignment.count({
+        where: {
+          volunteerId: req.user.id,
+          status: { in: ['ALERTED', 'ACCEPTED'] },
+          incident: { status: { in: ['ALERTING', 'ACCEPTED', 'ESCALATED'] } },
+        },
+      });
+      if (active > 0) {
+        throw new ApiError(
+          409,
+          'ACTIVE_ASSIGNMENT',
+          'Finish your active alert before going off duty.'
+        );
+      }
+
+      // Privacy: erase the last known point as soon as the volunteer goes off duty.
+      data.lastLat = null;
+      data.lastLng = null;
+      data.lastFloor = null;
+      data.lastZoneId = null;
+      data.lastLocationAt = null;
+    } else {
+      if (lat !== undefined) data.lastLat = lat;
+      if (lng !== undefined) data.lastLng = lng;
+      if (floor !== undefined) data.lastFloor = floor;
+      if (lastZoneId !== undefined) data.lastZoneId = lastZoneId;
+      if (lat !== undefined || lng !== undefined) data.lastLocationAt = new Date();
+    }
+
     const user = await prisma.user.update({
       where: { id: req.user.id },
-      data: {
-        ...(body.isAvailable !== undefined ? { isAvailable: body.isAvailable } : {}),
-        ...(lat !== undefined ? { lastLat: lat } : {}),
-        ...(lng !== undefined ? { lastLng: lng } : {}),
-        ...(floor !== undefined ? { lastFloor: floor } : {}),
-        ...(lastZoneId !== undefined ? { lastZoneId } : {}),
-        ...(lat !== undefined || lng !== undefined ? { lastLocationAt: new Date() } : {}),
-        ...(body.isAvailable === false ? { isAvailable: false } : {}),
-      },
+      data,
     });
 
-    if (user.lastLat != null && user.lastLng != null) {
-      emitToAdmins('admin:presence', {
-        userId: user.id,
-        name: user.name,
-        isAvailable: user.isAvailable,
-        lat: user.lastLat,
-        lng: user.lastLng,
-        floor: user.lastFloor ?? 0,
-        at: new Date().toISOString(),
-      });
-    }
+    emitToAdmins('admin:presence', {
+      userId: user.id,
+      name: user.name,
+      isAvailable: user.isAvailable,
+      lat: user.lastLat ?? 0,
+      lng: user.lastLng ?? 0,
+      floor: user.lastFloor ?? 0,
+      at: new Date().toISOString(),
+    });
 
     res.json({ user: safeUser(user) });
   })
@@ -608,9 +669,11 @@ api.get(
       where: { buildingId, floor },
       orderBy: { code: 'asc' },
     });
+    const baseUrl = publicBaseUrl(req);
     res.json({
       building: { id: building.id, name: building.name, code: building.code, floors: building.floors },
       floor,
+      baseUrl,
       zones: zones.map((z) => ({
         id: z.id,
         code: z.code,
@@ -618,7 +681,7 @@ api.get(
         floor: z.floor,
         mapX: z.mapX,
         mapY: z.mapY,
-        url: zonePublicUrl(z.code),
+        url: zonePublicUrl(z.code, baseUrl),
       })),
     });
   })
@@ -636,7 +699,7 @@ api.get(
       where: { buildingId, floor },
       orderBy: { code: 'asc' },
     });
-    const pdf = await buildPosterPdf(building.name, floor, zones);
+    const pdf = await buildPosterPdf(building.name, floor, zones, publicBaseUrl(req));
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',
@@ -667,6 +730,32 @@ api.post(
       data: { blockedUntil: null, falseAlarms: 0 },
     });
     res.json({ ok: true });
+  })
+);
+
+api.get(
+  '/admin/sms',
+  adminRequired,
+  asyncHandler(async (_req, res) => {
+    const rows = await prisma.smsOutbox.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 25,
+      include: {
+        incident: { select: { publicId: true, type: true, status: true } },
+      },
+    });
+    res.json(
+      rows.map((row) => ({
+        id: row.id,
+        toPhone: row.toPhone,
+        body: row.body,
+        provider: row.provider,
+        status: row.status,
+        createdAt: row.createdAt,
+        sentAt: row.sentAt,
+        incident: row.incident,
+      }))
+    );
   })
 );
 

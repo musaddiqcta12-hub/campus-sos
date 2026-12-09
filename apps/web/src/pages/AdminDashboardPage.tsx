@@ -14,6 +14,8 @@ export function AdminDashboardPage() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [volunteers, setVolunteers] = useState<AdminVolunteer[]>([]);
   const [kits, setKits] = useState<any[]>([]);
+  const [sms, setSms] = useState<any[]>([]);
+  const [abuse, setAbuse] = useState<any[]>([]);
   const [zones, setZones] = useState<Zone[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [simZone, setSimZone] = useState('ENG-F2-Z3');
@@ -25,16 +27,21 @@ export function AdminDashboardPage() {
 
   async function load() {
     try {
-      const [nextOverview, nextVolunteers, nextKits, nextZones] = await Promise.all([
-        adminApi.overview(),
-        adminApi.volunteers(),
-        adminApi.kits(),
-        zoneApi.list(),
-      ]);
+      const [nextOverview, nextVolunteers, nextKits, nextZones, nextSms, nextAbuse] =
+        await Promise.all([
+          adminApi.overview(),
+          adminApi.volunteers(),
+          adminApi.kits(),
+          zoneApi.list(),
+          adminApi.sms(),
+          adminApi.abuse(),
+        ]);
       setOverview(nextOverview);
       setVolunteers(nextVolunteers);
       setKits(nextKits);
       setZones(nextZones);
+      setSms(nextSms);
+      setAbuse(nextAbuse);
       setSelectedId((current) => {
         if (current && nextOverview.activeIncidents.some((incident) => incident.id === current)) {
           return current;
@@ -624,6 +631,78 @@ export function AdminDashboardPage() {
                 </div>
               ))}
             </div>
+          </section>
+
+          <section className="rounded-2xl border border-line bg-panel p-5">
+            <h2 className="text-sm font-black uppercase tracking-wider text-muted">
+              Escalation SMS
+            </h2>
+            <div className="mt-3 space-y-1.5">
+              {sms.slice(0, 5).map((row) => (
+                <div key={row.id} className="rounded-lg border border-line bg-ink px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] text-cream">{row.toPhone}</span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                        row.status === 'SENT'
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : row.status === 'FAILED'
+                            ? 'bg-sos/15 text-red-300'
+                            : 'bg-amber-500/15 text-amber-300'
+                      }`}
+                    >
+                      {row.status}
+                    </span>
+                  </div>
+                  <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted">
+                    {row.body}
+                  </p>
+                  <p className="mt-1 text-[9px] text-zinc-600">
+                    {row.provider} · {row.incident?.publicId ?? '—'} ·{' '}
+                    {new Date(row.createdAt).toLocaleTimeString()}
+                  </p>
+                </div>
+              ))}
+              {sms.length === 0 && (
+                <p className="text-[11px] text-muted">No escalation messages yet.</p>
+              )}
+            </div>
+
+            {abuse.some(
+              (row) => row.blockedUntil && new Date(row.blockedUntil).getTime() > Date.now()
+            ) && (
+              <div className="mt-4 border-t border-line pt-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted">
+                  Blocked reporters
+                </p>
+                <div className="mt-2 space-y-1.5">
+                  {abuse
+                    .filter(
+                      (row) =>
+                        row.blockedUntil && new Date(row.blockedUntil).getTime() > Date.now()
+                    )
+                    .map((row) => (
+                      <div
+                        key={row.ipHash}
+                        className="flex items-center justify-between rounded-lg border border-sos/30 bg-sos/10 px-3 py-2"
+                      >
+                        <span className="font-mono text-[10px] text-red-200">
+                          {row.ipHash.slice(0, 10)}…
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            adminApi.unblockAbuse(row.ipHash).then(() => load())
+                          }
+                          className="rounded-md bg-raised px-2 py-1 text-[9px] font-bold text-cream"
+                        >
+                          Unblock
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
           </section>
         </div>
       </div>

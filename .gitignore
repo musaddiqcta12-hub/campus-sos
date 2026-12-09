@@ -6,4 +6,7 @@ dist
 .DS_Store
 coverage
 apps/server/prisma/dev.db
+apps/server/prisma/data
+apps/server/data
 apps/web/dist
+*.bundle

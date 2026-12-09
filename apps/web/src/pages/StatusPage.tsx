@@ -25,6 +25,14 @@ export function StatusPage() {
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
 
+  useEffect(() => {
+    if (searchParams.get('t')) {
+      sessionStorage.setItem(`sos-token-${publicId}`, token);
+      // Keep the capability token out of the visible URL, history and screenshots.
+      window.history.replaceState({}, '', `/s/${publicId}`);
+    }
+  }, [publicId, searchParams, token]);
+
   const load = useCallback(async () => {
     if (!publicId || !token) {
       setError(t('incidentNotFoundBody'));

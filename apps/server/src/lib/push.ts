@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import webpush from 'web-push';
 import { env } from '../env';
 import { prisma } from '../db';
@@ -6,17 +8,48 @@ let publicKey = env.vapidPublicKey;
 let privateKey = env.vapidPrivateKey;
 let initialized = false;
 
+interface StoredKeys {
+  publicKey: string;
+  privateKey: string;
+}
+
+function readStoredKeys(): StoredKeys | null {
+  try {
+    if (!fs.existsSync(env.vapidKeyFile)) return null;
+    const parsed = JSON.parse(fs.readFileSync(env.vapidKeyFile, 'utf8'));
+    if (parsed?.publicKey && parsed?.privateKey) return parsed;
+  } catch (err) {
+    console.warn('[push] Could not read VAPID key file', err);
+  }
+  return null;
+}
+
+function persistKeys(keys: StoredKeys) {
+  try {
+    fs.mkdirSync(path.dirname(env.vapidKeyFile), { recursive: true });
+    fs.writeFileSync(env.vapidKeyFile, JSON.stringify(keys, null, 2), { mode: 0o600 });
+    console.warn(`[push] Generated and saved stable VAPID keys at ${env.vapidKeyFile}`);
+  } catch (err) {
+    console.warn('[push] Could not persist VAPID keys; push will reset on restart', err);
+  }
+}
+
 function ensureKeys() {
   if (initialized) return;
+
   if (!publicKey || !privateKey) {
-    const keys = webpush.generateVAPIDKeys();
-    publicKey = keys.publicKey;
-    privateKey = keys.privateKey;
-    console.warn(
-      '[push] No VAPID keys in .env — generated ephemeral keys for this session. ' +
-        'Subscriptions reset when the server restarts. Set VAPID keys for production.'
-    );
+    const stored = readStoredKeys();
+    if (stored) {
+      publicKey = stored.publicKey;
+      privateKey = stored.privateKey;
+    } else {
+      const keys = webpush.generateVAPIDKeys();
+      publicKey = keys.publicKey;
+      privateKey = keys.privateKey;
+      persistKeys(keys);
+    }
   }
+
   webpush.setVapidDetails(env.vapidSubject, publicKey, privateKey);
   initialized = true;
 }

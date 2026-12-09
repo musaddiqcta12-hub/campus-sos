@@ -227,13 +227,26 @@ export const adminApi = {
   kits() {
     return request<any[]>('/api/admin/kits');
   },
+  sms() {
+    return request<any[]>('/api/admin/sms');
+  },
+  abuse() {
+    return request<any[]>('/api/admin/abuse');
+  },
+  unblockAbuse(ipHash: string) {
+    return request<{ ok: boolean }>(`/api/admin/abuse/${encodeURIComponent(ipHash)}/unblock`, {
+      method: 'POST',
+    });
+  },
   updateKit(id: string, body: { status?: string }) {
     return request<any>(`/api/admin/kits/${id}`, { method: 'PATCH', body });
   },
   qr(buildingId: string, floor: number) {
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
     return request<{
       building: { id: string; name: string; code: string; floors: number };
       floor: number;
+      baseUrl: string;
       zones: {
         id: string;
         code: string;
@@ -243,12 +256,15 @@ export const adminApi = {
         mapY: number;
         url: string;
       }[];
-    }>(`/api/admin/qr?buildingId=${encodeURIComponent(buildingId)}&floor=${floor}`);
+    }>(
+      `/api/admin/qr?buildingId=${encodeURIComponent(buildingId)}&floor=${floor}&baseUrl=${encodeURIComponent(baseUrl)}`
+    );
   },
   async downloadQrPdf(buildingId: string, floor: number, filename: string) {
     const auth = getAuth();
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
     const response = await fetch(
-      `${API_BASE}/api/admin/qr.pdf?buildingId=${encodeURIComponent(buildingId)}&floor=${floor}`,
+      `${API_BASE}/api/admin/qr.pdf?buildingId=${encodeURIComponent(buildingId)}&floor=${floor}&baseUrl=${encodeURIComponent(baseUrl)}`,
       { headers: auth ? { Authorization: `Bearer ${auth.token}` } : {} }
     );
     if (!response.ok) throw new ApiError(response.status, 'PDF_FAILED', 'Could not generate PDF.');

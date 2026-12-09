@@ -18,6 +18,17 @@ export async function runEscalationTick(now: Date = new Date()): Promise<number>
 
   for (const incident of due) {
     try {
+      // Claim the deadline first so two API instances cannot both dispatch the
+      // same wave. The winner gets a 5s lease; a failed run retries after it.
+      const claimed = await prisma.incident.updateMany({
+        where: {
+          id: incident.id,
+          status: 'ALERTING',
+          waveDeadlineAt: { lte: now },
+        },
+        data: { waveDeadlineAt: new Date(now.getTime() + 5_000) },
+      });
+      if (claimed.count === 0) continue;
       await escalateIncident(incident.id);
     } catch (err) {
       console.error('[escalation] failed for', incident.id, err);

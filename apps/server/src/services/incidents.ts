@@ -17,7 +17,7 @@ import { chooseBestKit, rankVolunteers, RankCandidate } from '../lib/matching';
 import { INCIDENT_INCLUDE, adminIncident, publicIncident, volunteerAlert } from '../lib/serializers';
 import { emitIncidentUpdate, emitToAdmins, emitToUser } from '../lib/realtime';
 import { sendPushToUser } from '../lib/push';
-import { rateLimit, resetRateLimits } from '../lib/rateLimit';
+import { resetRateLimits } from '../lib/rateLimit';
 
 type AnyIncident = any;
 
@@ -73,9 +73,19 @@ export async function getIncidentByPublicId(publicId: string): Promise<AnyIncide
   return prisma.incident.findUnique({ where: { publicId }, include: INCIDENT_INCLUDE });
 }
 
-export function verifyIncidentToken(incident: AnyIncident, token: string | undefined) {
+export async function verifyIncidentToken(
+  incident: AnyIncident,
+  token: string | undefined
+): Promise<boolean> {
   if (!incident || !token) return false;
-  return incident.accessTokenHash === sha256(token);
+  const hash = sha256(token);
+  if (incident.accessTokenHash === hash) return true;
+
+  const access = await prisma.incidentAccess.findUnique({
+    where: { tokenHash: hash },
+    select: { incidentId: true },
+  });
+  return access?.incidentId === incident.id;
 }
 
 export async function createIncident(input: {
@@ -100,10 +110,10 @@ export async function createIncident(input: {
     throw new ApiError(403, 'REPORTER_BLOCKED', 'Too many false alarms. Contact campus security.');
   }
 
-  // Dedupe an accidental double-tap before consuming rate limit.
+  // Campus-wide dedupe: two bystanders reporting the same zone + type within
+  // two minutes must join one incident, not alert 6+ volunteers.
   const existing = await prisma.incident.findFirst({
     where: {
-      reporterClientId: clientId,
       zoneId: zone.id,
       type: input.type,
       status: { in: ['OPEN', 'ALERTING', 'ACCEPTED', 'ESCALATED'] },
@@ -114,23 +124,46 @@ export async function createIncident(input: {
   });
 
   if (existing) {
+    const accessCount = await prisma.incidentAccess.count({
+      where: {
+        incidentId: existing.id,
+        createdAt: { gte: new Date(Date.now() - DEDUPE_WINDOW_MS) },
+      },
+    });
+    if (accessCount >= 8) {
+      throw new ApiError(429, 'RATE_LIMITED', 'Too many reporters for this incident. Try again shortly.', {
+        retryAfterSeconds: 30,
+      });
+    }
+
     const token = newAccessToken();
-    await prisma.incident.update({
-      where: { id: existing.id },
-      data: { accessTokenHash: sha256(token) },
+    await prisma.incidentAccess.create({
+      data: {
+        incidentId: existing.id,
+        tokenHash: sha256(token),
+        clientId,
+      },
     });
     const full = await getIncidentFull(existing.id);
-    return { incident: publicIncident(full), accessToken: token, deduped: true };
+    return {
+      incident: publicIncident(full),
+      accessToken: token,
+      deduped: true,
+      joinedExisting: existing.reporterClientId !== clientId,
+    };
   }
 
-  const limit = rateLimit(
-    `${input.ipHash}:${clientId}`,
-    REPORTER_RATE_MAX,
-    REPORTER_RATE_WINDOW_MS
-  );
-  if (!limit.allowed) {
+  // Rate limit from the database so it survives restarts and works across
+  // multiple API instances (the in-memory map alone was bypassable).
+  const recentIncidents = await prisma.incident.count({
+    where: {
+      reporterIpHash: input.ipHash,
+      createdAt: { gte: new Date(Date.now() - REPORTER_RATE_WINDOW_MS) },
+    },
+  });
+  if (recentIncidents >= REPORTER_RATE_MAX) {
     throw new ApiError(429, 'RATE_LIMITED', 'Too many alerts. Please wait before reporting again.', {
-      retryAfterSeconds: limit.retryAfterSeconds,
+      retryAfterSeconds: Math.ceil(REPORTER_RATE_WINDOW_MS / 1000),
     });
   }
 
@@ -695,7 +728,7 @@ export async function resolveIncident(
 export async function cancelIncident(publicId: string, token: string, ipHash?: string) {
   const incident = await getIncidentByPublicId(publicId);
   if (!incident) throw new ApiError(404, 'INCIDENT_NOT_FOUND', 'Incident not found.');
-  if (!verifyIncidentToken(incident, token)) {
+  if (!(await verifyIncidentToken(incident, token))) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Invalid incident token.');
   }
   if (!['OPEN', 'ALERTING', 'ESCALATED'].includes(incident.status)) {
@@ -813,6 +846,7 @@ export async function resetDemo() {
   await prisma.auditLog.deleteMany({ where: {} });
   await prisma.smsOutbox.deleteMany({ where: {} });
   await prisma.incidentAssignment.deleteMany({ where: {} });
+  await prisma.incidentAccess.deleteMany({ where: {} });
   await prisma.incident.deleteMany({ where: {} });
   await prisma.reporterStat.deleteMany({ where: {} });
   resetRateLimits();

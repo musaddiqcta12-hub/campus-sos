@@ -5,13 +5,16 @@ import fs from 'fs';
 import cors from 'cors';
 import helmet from 'helmet';
 import { ZodError } from 'zod';
-import { env } from './env';
+import { env, assertProductionConfig } from './env';
 import { prisma } from './db';
 import { api } from './routes';
 import { initSockets } from './sockets';
 import { startEscalationSweeper } from './lib/escalation';
+import { startRetentionJob } from './lib/retention';
 import { ApiError, notFound } from './lib/http';
 import { optionalAuth } from './lib/auth';
+
+assertProductionConfig();
 
 const app = express();
 app.set('trust proxy', 1);
@@ -19,9 +22,27 @@ app.disable('x-powered-by');
 
 app.use(
   helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy:
+      env.nodeEnv === 'production'
+        ? {
+            directives: {
+              defaultSrc: ["'self'"],
+              scriptSrc: ["'self'"],
+              styleSrc: ["'self'", "'unsafe-inline'"],
+              imgSrc: ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+              fontSrc: ["'self'", 'data:'],
+              connectSrc: ["'self'", 'ws:', 'wss:', env.webOrigin, 'https://*.tile.openstreetmap.org'],
+              objectSrc: ["'none'"],
+              frameAncestors: ["'none'"],
+              workerSrc: ["'self'", 'blob:'],
+              upgradeInsecureRequests: null,
+            },
+          }
+        : false,
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    referrerPolicy: { policy: 'no-referrer' },
+    hsts: env.nodeEnv === 'production' ? { maxAge: 31_536_000, includeSubDomains: true } : false,
   })
 );
 app.use(
@@ -55,6 +76,8 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
   }
 
   if (err instanceof ApiError) {
+    const retryAfter = (err.details as any)?.retryAfterSeconds;
+    if (retryAfter) res.setHeader('Retry-After', String(retryAfter));
     return res.status(err.status).json({
       error: { code: err.code, message: err.message, details: err.details },
     });
@@ -77,6 +100,7 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
 const server = http.createServer(app);
 initSockets(server);
 const stopSweeper = startEscalationSweeper();
+const stopRetention = startRetentionJob();
 
 server.listen(env.port, '0.0.0.0', () => {
   console.log(`\n🚑 CampusSOS API on http://localhost:${env.port}`);
@@ -88,6 +112,7 @@ server.listen(env.port, '0.0.0.0', () => {
 async function shutdown(signal: string) {
   console.log(`\n[shutdown] ${signal}`);
   stopSweeper();
+  stopRetention();
   server.close(() => {
     prisma.$disconnect().finally(() => process.exit(0));
   });

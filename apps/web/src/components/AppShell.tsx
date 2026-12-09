@@ -63,7 +63,14 @@ export function AppShell() {
       <footer className="border-t border-line/80">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>CampusSOS · Built for the 90-second window · Hackathon demo</p>
-          <p>Location shared only during an active incident · No paid APIs</p>
+          <p className="flex flex-wrap gap-4">
+            <Link to="/privacy" className="hover:text-cream">
+              Privacy & limits
+            </Link>
+            <a href="tel:112" className="hover:text-cream">
+              Emergency: 112
+            </a>
+          </p>
         </div>
       </footer>
     </div>

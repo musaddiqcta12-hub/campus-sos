@@ -162,6 +162,10 @@ export function ReportPage() {
 
           <div className="mt-5 rounded-xl border border-line bg-ink/80 p-4">
             <p className="text-[11px] leading-relaxed text-muted">🔒 {t('privacyNote')}</p>
+            <p className="mt-2 text-[10px] leading-relaxed text-amber-200/80">
+              CampusSOS is a campus response tool, not a replacement for emergency services. For
+              immediate danger, call 112.
+            </p>
             {zone.nearestKit && (
               <p className="mt-2 text-[11px] text-emerald-300/90">
                 {t('nearestKit')}: {zone.nearestKit.label} · {zone.nearestKit.distanceMeters} m

@@ -28,9 +28,30 @@ export const env = {
   vapidPublicKey: process.env.VAPID_PUBLIC_KEY || '',
   vapidPrivateKey: process.env.VAPID_PRIVATE_KEY || '',
   vapidSubject: process.env.VAPID_SUBJECT || 'mailto:security@campus.edu',
+  vapidKeyFile: process.env.VAPID_KEY_FILE || path.resolve(__dirname, '../data/vapid.json'),
   twilioAccountSid: process.env.TWILIO_ACCOUNT_SID || '',
   twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
   twilioFrom: process.env.TWILIO_FROM || '',
   serveWeb: bool(process.env.SERVE_WEB, false),
   webDist: process.env.WEB_DIST || path.resolve(__dirname, '../../web/dist'),
 };
+
+export function assertProductionConfig() {
+  if (env.nodeEnv !== 'production') return;
+
+  if (!env.jwtSecret || env.jwtSecret === 'campus-sos-dev-secret' || env.jwtSecret.length < 32) {
+    throw new Error(
+      'Refusing to start in production with a weak/default JWT_SECRET. Set a 32+ character secret.'
+    );
+  }
+
+  if (/localhost|127\.0\.0\.1/.test(env.webOrigin) || /localhost|127\.0\.0\.1/.test(env.publicWebUrl)) {
+    console.warn('[config] WEB_ORIGIN/PUBLIC_WEB_URL still point at localhost. QR posters will not work on phones.');
+  }
+  if (env.demoMode) {
+    console.warn('[config] DEMO_MODE is enabled in production. Disable it for a real deployment.');
+  }
+  if (env.securityPhone === '+919000000001' || env.ambulancePhone === '+919000000002') {
+    console.warn('[config] Placeholder security/ambulance phone numbers are still configured.');
+  }
+}

@@ -9,6 +9,7 @@ import { VolunteerHomePage } from './pages/VolunteerHomePage';
 import { VolunteerAlertPage } from './pages/VolunteerAlertPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AdminQrPage } from './pages/AdminQrPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 
 function NotFound() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/s/:publicId" element={<StatusPage />} />
           <Route path="/volunteer/login" element={<LoginPage mode="volunteer" />} />
           <Route path="/admin/login" element={<LoginPage mode="admin" />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route
             path="/volunteer"
             element={

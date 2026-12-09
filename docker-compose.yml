@@ -6,11 +6,12 @@ services:
     environment:
       PORT: 4000
       DATABASE_URL: "file:./data/dev.db"
-      JWT_SECRET: "campus-sos-docker-demo-secret"
+      JWT_SECRET: "campus-sos-docker-demo-secret-change-this-now-2026"
       WEB_ORIGIN: "http://localhost:8080"
       PUBLIC_WEB_URL: "http://localhost:8080"
       IP_HASH_SALT: "campus-sos-docker-salt"
       DEMO_MODE: "true"
+      VAPID_KEY_FILE: "/app/apps/server/prisma/data/vapid.json"
       WAVE_SIZE: "3"
       WAVE_TIMEOUT_MS: "20000"
       MAX_WAVES: "2"

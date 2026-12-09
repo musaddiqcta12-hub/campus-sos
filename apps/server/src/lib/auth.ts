@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { env } from '../env';
+import { prisma } from '../db';
 import { ApiError } from './http';
 
 export interface AuthUser {
@@ -40,6 +41,25 @@ function readToken(req: Request): string | null {
   return header.slice(7);
 }
 
+/**
+ * JWT carries a snapshot of the user, but roles must be re-checked against the
+ * database on every privileged request so demotions/removals take effect
+ * immediately instead of waiting for the 12h token to expire.
+ */
+async function loadRequestUser(req: Request): Promise<AuthUser | null> {
+  const token = readToken(req);
+  if (!token) return null;
+  const payload = verifyToken(token);
+  if (!payload) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.id },
+    select: { id: true, name: true, role: true },
+  });
+  if (!user) return null;
+  return { id: user.id, name: user.name, role: user.role };
+}
+
 export function optionalAuth(req: Request, _res: Response, next: NextFunction) {
   const token = readToken(req);
   if (token) {
@@ -49,21 +69,27 @@ export function optionalAuth(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
-export function authRequired(req: Request, _res: Response, next: NextFunction) {
-  const token = readToken(req);
-  const user = token ? verifyToken(token) : null;
-  if (!user) return next(new ApiError(401, 'UNAUTHORIZED', 'Sign in required.'));
-  (req as any).user = user;
-  next();
+export async function authRequired(req: Request, _res: Response, next: NextFunction) {
+  try {
+    const user = await loadRequestUser(req);
+    if (!user) throw new ApiError(401, 'UNAUTHORIZED', 'Sign in required.');
+    (req as any).user = user;
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
-export function adminRequired(req: Request, _res: Response, next: NextFunction) {
-  authRequired(req, _res, (err?: any) => {
-    if (err) return next(err);
-    const user = (req as any).user as AuthUser;
+export async function adminRequired(req: Request, _res: Response, next: NextFunction) {
+  try {
+    const user = await loadRequestUser(req);
+    if (!user) throw new ApiError(401, 'UNAUTHORIZED', 'Sign in required.');
     if (user.role !== 'ADMIN' && user.role !== 'SECURITY') {
-      return next(new ApiError(403, 'FORBIDDEN', 'Admin or security access required.'));
+      throw new ApiError(403, 'FORBIDDEN', 'Admin or security access required.');
     }
+    (req as any).user = user;
     next();
-  });
+  } catch (err) {
+    next(err);
+  }
 }

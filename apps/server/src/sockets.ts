@@ -11,15 +11,28 @@ function sha256(value: string) {
 
 export function initSockets(httpServer: any) {
   const io = new Server(httpServer, {
-    cors: { origin: true, credentials: true },
+    cors: {
+      origin: env.nodeEnv === 'production' ? env.webOrigin : true,
+      credentials: true,
+    },
     maxHttpBufferSize: 1e6,
   });
 
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (token) {
-      const user = verifyToken(String(token));
-      if (user) socket.data.user = user;
+      const payload = verifyToken(String(token));
+      if (payload) {
+        // Re-check the role against the DB so a demoted admin cannot keep
+        // privileged socket access for the lifetime of an old JWT.
+        const user = await prisma.user
+          .findUnique({
+            where: { id: payload.id },
+            select: { id: true, name: true, role: true },
+          })
+          .catch(() => null);
+        if (user) socket.data.user = user;
+      }
     }
     next();
   });
@@ -47,7 +60,21 @@ export function initSockets(httpServer: any) {
           where: { publicId },
           select: { id: true, accessTokenHash: true },
         });
-        if (!incident || incident.accessTokenHash !== sha256(token)) {
+        if (!incident) {
+          ack?.({ ok: false, error: 'Invalid incident token' });
+          return;
+        }
+
+        const tokenHash = sha256(token);
+        let allowed = incident.accessTokenHash === tokenHash;
+        if (!allowed) {
+          const access = await prisma.incidentAccess.findUnique({
+            where: { tokenHash },
+            select: { incidentId: true },
+          });
+          allowed = access?.incidentId === incident.id;
+        }
+        if (!allowed) {
           ack?.({ ok: false, error: 'Invalid incident token' });
           return;
         }

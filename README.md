@@ -23,7 +23,7 @@ Built as a hackathon-ready full-stack app: React + Vite + TypeScript + Tailwind 
 - Demo simulator: reset, move volunteers, fire test emergency, auto-accept, multi-tab quick logins
 - Anti-spam: rate limit, dedupe, false-alarm block; privacy: zone-level location, no location history, hashed IPs
 - EN / हिंदी / ಕನ್ನಡ language switch
-- 8 unit tests + end-to-end smoke script
+- 10 unit tests + end-to-end smoke script
 
 ---
 
@@ -178,7 +178,7 @@ Open 4 browser tabs:
 ## 6. Tests
 
 ```bash
-npm test          # 8 unit tests: matching, floor penalty, kit choice, escalation policy
+npm test          # 10 unit tests: matching, floor penalty, kit choice, escalation policy, QR URLs
 npm run smoke     # requires npm run dev in another terminal
 ```
 
@@ -206,6 +206,8 @@ AMBULANCE_PHONE="+919000000002"
 VAPID_PUBLIC_KEY=""
 VAPID_PRIVATE_KEY=""
 VAPID_SUBJECT="mailto:security@campus.edu"
+# Optional. Defaults to apps/server/data/vapid.json (persists across restarts)
+VAPID_KEY_FILE=""
 TWILIO_ACCOUNT_SID=""
 TWILIO_AUTH_TOKEN=""
 TWILIO_FROM=""
@@ -237,6 +239,7 @@ Open **http://localhost:8080**. The API runs on `:4000`; Nginx proxies `/api` an
 2. Build: `npm install && npm run build -w apps/server`
 3. Start: `npm run start -w apps/server`
 4. Add env vars from the table above; set `WEB_ORIGIN=https://your-web.vercel.app` and `PUBLIC_WEB_URL=https://your-web.vercel.app`.
+5. Set a **32+ character** `JWT_SECRET` (production mode refuses the default), set `DEMO_MODE=false`, and replace the placeholder security/ambulance phone numbers. The API will warn if any of these are still localhost/demo values.
 
 **Web on Vercel**
 
@@ -264,7 +267,7 @@ SQLite is intentional for the demo; the schema uses no enums/arrays/JSON so the 
 | Login works but every tab becomes admin | Auth is per-tab in `sessionStorage`. Open a fresh tab, or clear the tab’s session. |
 | Volunteer tab does not ring | Check the tab is **On duty**, the volunteer is one of the 3 nearest, and the socket shows no console error. Use **Auto-accept demo** as a fallback. |
 | Push notifications do nothing | Push requires `localhost` or HTTPS, notification permission, and stable VAPID keys. The live socket is the primary channel. |
-| QR PDF opens `localhost` links | Set `PUBLIC_WEB_URL` to the URL phones can reach, then regenerate. |
+| QR PDF opens `localhost` links | Open the admin console on your LAN IP or HTTPS and regenerate; the QR page now shows the base URL and warns when it is localhost. `PUBLIC_WEB_URL` is the fallback. |
 | No escalation after 20 s | Ensure the API process is running (the sweeper is inside it) and incident status is `ALERTING`. |
 | Port already in use | `lsof -i :4000` / `:5173`, kill the old process, or change `PORT` and the Vite proxy. |
 | Demo data is messy | `npm run db:seed` or admin → **Reset demo**. |
@@ -274,13 +277,22 @@ SQLite is intentional for the demo; the schema uses no enums/arrays/JSON so the 
 
 ## 10. Privacy, abuse and scale notes
 
-- Reporters are anonymous; a 32-byte capability token gives access to one incident only and is stored hashed.
+- Reporters are anonymous; incident capability tokens are 32-byte random values stored only as SHA-256 hashes.
+- Multiple bystanders reporting the same zone + type within 2 minutes now join **one incident** and receive their own scoped token instead of triggering another volunteer wave.
 - Reporter IPs are stored only as `sha256(ip + salt)` for rate limiting and abuse blocking.
-- Volunteer location is a single last-known point, cleared conceptually when off duty; no location history table.
+- The reporter rate limit is enforced from the database, so restarting the API no longer resets it.
+- Volunteer location is a single last-known point. It is erased when the volunteer goes off duty and after 24 h without a heartbeat. There is no location-history table.
+- A 30-day retention job deletes resolved/cancelled incidents (with assignments, access tokens, SMS and audit rows); inactive reporter stats are deleted after 180 days.
 - Reporter sees first name + training only, never a phone number or volunteer coordinates.
-- Rate limit 3 alerts / 10 min / client; duplicate zone+type within 2 min returns the same incident instead of re-alerting.
-- Three false alarms in 24 h blocks the reporter until an admin unblocks.
-- Single-instance timers/rate limits are fine for the hackathon. Scale path: Postgres + Socket.IO Redis adapter + BullMQ delayed jobs + PostGIS/geohash candidate prefilter + CDN-hosted tiles/posters.
+- Three false alarms in 24 h blocks the reporter until an admin unblocks. SMS escalation rows and blocked reporters are visible in the admin console.
+- Production mode requires a 32+ character `JWT_SECRET`, enables a CSP, HSTS, `Referrer-Policy: no-referrer`, and restricts Socket.IO/CORS to `WEB_ORIGIN`.
+- Login attempts are rate-limited per IP and per email; missing accounts still perform a dummy bcrypt comparison to avoid user enumeration.
+- Privileged requests re-check the user's role from the database, so a demoted admin loses access immediately.
+- VAPID keys are persisted to `apps/server/data/vapid.json` (gitignored), so push subscriptions survive restarts.
+
+**Still external / operational:** real Twilio sender and phone numbers, MFA/SSO, BLE/Wi-Fi indoor positioning, a managed Postgres + Redis deployment, legal/clinical review and a 24/7 on-call process. See [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md).
+
+**Scale path:** Postgres + Socket.IO Redis adapter + BullMQ delayed jobs + PostGIS/geohash candidate prefilter + CDN-hosted tiles/posters. The escalation sweeper now claims a 5-second lease per incident so two API instances cannot dispatch the same wave twice.
 
 ---
 

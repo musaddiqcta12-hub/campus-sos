@@ -10,20 +10,21 @@ export interface PosterZone {
   mapY: number;
 }
 
-export function zonePublicUrl(zoneCode: string): string {
-  return `${env.publicWebUrl.replace(/\/$/, '')}/r/${zoneCode}`;
+export function zonePublicUrl(zoneCode: string, baseUrl: string = env.publicWebUrl): string {
+  return `${baseUrl.replace(/\/$/, '')}/r/${zoneCode}`;
 }
 
 export async function buildPosterPdf(
   buildingName: string,
   floor: number,
-  zones: PosterZone[]
+  zones: PosterZone[],
+  baseUrl: string = env.publicWebUrl
 ): Promise<Buffer> {
   const items = await Promise.all(
     zones.map(async (zone) => ({
       ...zone,
-      url: zonePublicUrl(zone.code),
-      qr: await QRCode.toBuffer(zonePublicUrl(zone.code), {
+      url: zonePublicUrl(zone.code, baseUrl),
+      qr: await QRCode.toBuffer(zonePublicUrl(zone.code, baseUrl), {
         width: 400,
         margin: 1,
         color: { dark: '#0a0a0b', light: '#ffffff' },

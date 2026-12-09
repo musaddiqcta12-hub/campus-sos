@@ -126,6 +126,7 @@ model Incident {
   acceptedBy  User?    @relation("AcceptedIncidents", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
 
   assignments IncidentAssignment[]
+  accesses    IncidentAccess[]
   smsMessages SmsOutbox[]
   auditLogs   AuditLog[]
 
@@ -153,6 +154,18 @@ model IncidentAssignment {
   @@unique([incidentId, volunteerId])
   @@index([incidentId, status])
   @@index([volunteerId, status])
+}
+
+model IncidentAccess {
+  id         String   @id @default(cuid())
+  incidentId String
+  tokenHash  String   @unique
+  clientId   String?
+  createdAt  DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
 }
 
 model PushSubscription {

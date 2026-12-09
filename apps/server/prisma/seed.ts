@@ -50,8 +50,14 @@ async function main() {
   await prisma.auditLog.deleteMany();
   await prisma.smsOutbox.deleteMany();
   await prisma.incidentAssignment.deleteMany();
+  await prisma.incidentAccess.deleteMany();
   await prisma.incident.deleteMany();
   await prisma.reporterStat.deleteMany();
+
+  // Remove obsolete campus layouts instead of only upserting over them.
+  await prisma.kit.deleteMany();
+  await prisma.zone.deleteMany();
+  await prisma.building.deleteMany();
 
   const buildings: Record<string, any> = {};
   const zones: any[] = [];
