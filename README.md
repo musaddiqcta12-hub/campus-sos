@@ -2,7 +2,7 @@
 
 CampusSOS turns every floor QR poster into an emergency button. A reporter scans, taps one button, and the 3 nearest available trained volunteers get a live 20-second alert. The accepting volunteer gets the nearest first-aid kit and a route to the victim. If nobody responds, it escalates to the next 3 volunteers, then campus security and the ambulance contact.
 
-Built as a hackathon-ready full-stack app: React + Vite + TypeScript + Tailwind PWA, Node + Express + Socket.IO, Prisma + SQLite (Postgres-ready), Leaflet/OpenStreetMap, Web Push and a mocked Twilio SMS outbox.
+Built as a hackathon-ready full-stack app: React + Vite + TypeScript + Tailwind PWA, Node + Express + Socket.IO, Prisma + SQLite (Postgres-ready), Leaflet + Esri Dark Gray canvas, Web Push and a mocked Twilio SMS outbox.
 
 ---
 
@@ -285,7 +285,7 @@ SQLite is intentional for the demo; the schema uses no enums/arrays/JSON so the 
 - A 30-day retention job deletes resolved/cancelled incidents (with assignments, access tokens, SMS and audit rows); inactive reporter stats are deleted after 180 days.
 - Reporter sees first name + training only, never a phone number or volunteer coordinates.
 - Three false alarms in 24 h blocks the reporter until an admin unblocks. SMS escalation rows and blocked reporters are visible in the admin console.
-- Production mode requires a 32+ character `JWT_SECRET`, enables a CSP, HSTS, `Referrer-Policy: no-referrer`, and restricts Socket.IO/CORS to `WEB_ORIGIN`.
+- Production mode requires a 32+ character `JWT_SECRET`, enables a CSP, HSTS, `Referrer-Policy: strict-origin-when-cross-origin`, and restricts Socket.IO/CORS to `WEB_ORIGIN`.
 - Login attempts are rate-limited per IP and per email; missing accounts still perform a dummy bcrypt comparison to avoid user enumeration.
 - Privileged requests re-check the user's role from the database, so a demoted admin loses access immediately.
 - VAPID keys are persisted to `apps/server/data/vapid.json` (gitignored), so push subscriptions survive restarts.

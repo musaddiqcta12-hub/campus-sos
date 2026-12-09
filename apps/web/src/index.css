@@ -84,7 +84,7 @@
   font-family: inherit;
 }
 .leaflet-tile-pane {
-  filter: grayscale(1) invert(1) brightness(0.72) contrast(1.12);
+  filter: brightness(1.35) contrast(1.05);
 }
 .leaflet-control-attribution {
   background: rgba(8, 8, 10, 0.72) !important;

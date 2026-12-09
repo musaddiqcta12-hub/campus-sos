@@ -259,7 +259,7 @@ export function AdminDashboardPage() {
           </section>
 
           <section className="rounded-2xl border border-line bg-panel p-3">
-            <LiveMap markers={markers} height={340} zoom={18} />
+            <LiveMap markers={markers} height={340} zoom={16} />
             <div className="flex flex-wrap items-center gap-4 px-2 pb-1 pt-3 text-[10px] text-muted">
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-sos" /> Incident
@@ -270,7 +270,7 @@ export function AdminDashboardPage() {
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-blue-500" /> Off duty
               </span>
-              <span className="ml-auto">OpenStreetMap · free tiles</span>
+              <span className="ml-auto">Esri Dark Gray canvas · no API key</span>
             </div>
           </section>
 

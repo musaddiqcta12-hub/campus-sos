@@ -29,9 +29,9 @@ app.use(
               defaultSrc: ["'self'"],
               scriptSrc: ["'self'"],
               styleSrc: ["'self'", "'unsafe-inline'"],
-              imgSrc: ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+              imgSrc: ["'self'", 'data:', 'https://server.arcgisonline.com'],
               fontSrc: ["'self'", 'data:'],
-              connectSrc: ["'self'", 'ws:', 'wss:', env.webOrigin, 'https://*.tile.openstreetmap.org'],
+              connectSrc: ["'self'", 'ws:', 'wss:', env.webOrigin, 'https://server.arcgisonline.com'],
               objectSrc: ["'none'"],
               frameAncestors: ["'none'"],
               workerSrc: ["'self'", 'blob:'],
@@ -41,7 +41,7 @@ app.use(
         : false,
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
-    referrerPolicy: { policy: 'no-referrer' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     hsts: env.nodeEnv === 'production' ? { maxAge: 31_536_000, includeSubDomains: true } : false,
   })
 );

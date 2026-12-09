@@ -18,7 +18,7 @@ platform.
 - Privileged REST and Socket.IO access re-checks the user's current role in the
   database instead of trusting the JWT snapshot.
 - Production startup refuses a weak/default JWT secret.
-- Production CSP, HSTS, `Referrer-Policy: no-referrer`, and CORS/Socket.IO
+- Production CSP, HSTS, `Referrer-Policy: strict-origin-when-cross-origin`, and CORS/Socket.IO
   restricted to `WEB_ORIGIN`.
 - Incident capability token is removed from the visible URL after the status page
   loads.
@@ -50,7 +50,7 @@ platform.
 | Legal/clinical safety | No clinical review or insurance | Campus security, medical director, legal counsel, disclaimers/insurance |
 | WCAG certification | Not externally audited | Accessibility audit and remediation |
 | 24/7 on-call process | Software cannot staff it | Security roster, escalation phone tree, ambulance agreement |
-| Map tile SLA | OpenStreetMap free tiles | Paid tile provider or self-hosted tiles for scale |
+| Map tile SLA | Esri Dark Gray + OpenStreetMap demo tiles | Paid tile provider or self-hosted tiles for scale |
 | Data-processing agreements | No campus contract | DPA/privacy policy, consent and retention agreement |
 
 ## Residual technical limitations

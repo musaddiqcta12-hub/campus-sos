@@ -50,7 +50,7 @@ export function LiveMap({
   center,
   path,
   height = 320,
-  zoom = 17,
+  zoom = 16,
 }: {
   markers: MapMarker[];
   center?: [number, number];
@@ -73,8 +73,10 @@ export function LiveMap({
         style={{ height: '100%', width: '100%' }}
       >
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+          url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+          maxNativeZoom={16}
+          maxZoom={19}
         />
         <Recenter center={resolvedCenter} />
         {path && path.length > 1 && <Polyline positions={path} color="#e11d2e" weight={3} dashArray="6 6" />}
