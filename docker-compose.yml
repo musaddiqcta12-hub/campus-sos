@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    environment:
+      PORT: 4000
+      DATABASE_URL: "file:./data/dev.db"
+      JWT_SECRET: "campus-sos-docker-demo-secret"
+      WEB_ORIGIN: "http://localhost:8080"
+      PUBLIC_WEB_URL: "http://localhost:8080"
+      IP_HASH_SALT: "campus-sos-docker-salt"
+      DEMO_MODE: "true"
+      WAVE_SIZE: "3"
+      WAVE_TIMEOUT_MS: "20000"
+      MAX_WAVES: "2"
+      SECURITY_PHONE: "+919000000001"
+      AMBULANCE_PHONE: "+919000000002"
+      SERVE_WEB: "false"
+    ports:
+      - "4000:4000"
+    volumes:
+      - campus-data:/app/apps/server/prisma/data
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  campus-data:

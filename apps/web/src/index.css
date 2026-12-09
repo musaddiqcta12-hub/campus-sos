@@ -1,0 +1,131 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-ink text-cream antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    background-image:
+      radial-gradient(70% 50% at 50% -10%, rgba(225, 29, 46, 0.07), transparent 70%),
+      linear-gradient(rgba(255, 255, 255, 0.012) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.012) 1px, transparent 1px);
+    background-size: auto, 48px 48px, 48px 48px;
+  }
+
+  ::selection {
+    background: rgba(225, 29, 46, 0.35);
+    color: #fff;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.025em;
+  }
+
+  option {
+    background: #111114;
+    color: #f4f4f2;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b0b0e;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2a2a31;
+    border-radius: 999px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-panel shadow-card;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-sos text-white hover:bg-red-600 active:scale-[0.99];
+  }
+
+  .btn-ghost {
+    @apply btn border border-line bg-raised text-cream hover:border-zinc-500;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-line bg-ink px-4 py-3 text-cream outline-none transition placeholder:text-zinc-600 focus:border-sos focus:ring-2 focus:ring-sos/25;
+  }
+
+  .label {
+    @apply mb-2 block text-[10px] font-bold uppercase tracking-[0.16em] text-muted;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[10px] font-semibold text-muted;
+  }
+}
+
+/* Leaflet dark mode */
+.leaflet-container {
+  background: #0b0b0d;
+  font-family: inherit;
+}
+.leaflet-tile-pane {
+  filter: grayscale(1) invert(1) brightness(0.72) contrast(1.12);
+}
+.leaflet-control-attribution {
+  background: rgba(8, 8, 10, 0.72) !important;
+  color: #a1a1aa !important;
+  font-size: 9px !important;
+}
+.leaflet-control-attribution a {
+  color: #e4e4e7 !important;
+}
+.leaflet-control-zoom a {
+  background: #18181d !important;
+  color: #f4f4f2 !important;
+  border-color: #2a2a31 !important;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #18181d;
+  color: #f4f4f2;
+  border: 1px solid #2a2a31;
+}
+.leaflet-popup-content {
+  margin: 10px 12px;
+}
+.campus-pin {
+  background: transparent;
+  border: 0;
+}
+
+/* Print: QR posters only */
+@media print {
+  header,
+  footer,
+  .print\:hidden {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+}

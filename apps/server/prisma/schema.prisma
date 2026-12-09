@@ -1,0 +1,209 @@
+// CampusSOS — Prisma schema
+// Demo runs on SQLite. Production: change provider to "postgresql" and set DATABASE_URL.
+// No enums / arrays / Json so the same schema is portable.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Building {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  campus    String   @default("Main Campus")
+  floors    Int      @default(3)
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now())
+
+  zones     Zone[]
+  kits      Kit[]
+  incidents Incident[]
+}
+
+model Zone {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  buildingId String
+  floor      Int
+  lat        Float
+  lng        Float
+  mapX       Float    @default(0.5)
+  mapY       Float    @default(0.5)
+  createdAt  DateTime @default(now())
+
+  building  Building   @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  kits      Kit[]
+  incidents Incident[]
+
+  @@index([buildingId, floor])
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  phone          String?
+  passwordHash   String
+  role           String    @default("VOLUNTEER")
+  languages      String    @default("en")
+  training       String    @default("BASIC")
+  isAvailable    Boolean   @default(false)
+  lastLat        Float?
+  lastLng        Float?
+  lastFloor      Int?
+  lastZoneId     String?
+  lastLocationAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  assignments       IncidentAssignment[]
+  acceptedIncidents Incident[]           @relation("AcceptedIncidents")
+  pushSubscriptions PushSubscription[]
+
+  @@index([role, isAvailable])
+}
+
+model Kit {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  label         String
+  buildingId    String
+  zoneId        String?
+  floor         Int
+  lat           Float
+  lng           Float
+  mapX          Float     @default(0.5)
+  mapY          Float     @default(0.5)
+  contents      String    @default("[]")
+  status        String    @default("OK")
+  lastCheckedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  building  Building   @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  zone      Zone?      @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  incidents Incident[] @relation("AssignedKit")
+
+  @@index([buildingId, floor])
+}
+
+model Incident {
+  id               String    @id @default(cuid())
+  publicId         String    @unique
+  accessTokenHash  String
+  type             String
+  status           String    @default("OPEN")
+  note             String?
+  zoneId           String
+  buildingId       String
+  floor            Int
+  lat              Float
+  lng              Float
+  reporterLang     String    @default("en")
+  reporterIpHash   String?
+  reporterClientId String?
+  wave             Int       @default(0)
+  waveDeadlineAt   DateTime?
+  assignedKitId    String?
+  acceptedByUserId String?
+  escalatedAt      DateTime?
+  acceptedAt       DateTime?
+  resolvedAt       DateTime?
+  responseSeconds  Int?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  zone        Zone     @relation(fields: [zoneId], references: [id])
+  building    Building @relation(fields: [buildingId], references: [id])
+  assignedKit Kit?     @relation("AssignedKit", fields: [assignedKitId], references: [id], onDelete: SetNull)
+  acceptedBy  User?    @relation("AcceptedIncidents", fields: [acceptedByUserId], references: [id], onDelete: SetNull)
+
+  assignments IncidentAssignment[]
+  smsMessages SmsOutbox[]
+  auditLogs   AuditLog[]
+
+  @@index([status, createdAt])
+  @@index([status, waveDeadlineAt])
+  @@index([buildingId, createdAt])
+  @@index([reporterClientId, createdAt])
+  @@index([reporterIpHash, createdAt])
+}
+
+model IncidentAssignment {
+  id             String    @id @default(cuid())
+  incidentId     String
+  volunteerId    String
+  wave           Int
+  status         String    @default("ALERTED")
+  distanceMeters Int
+  etaSeconds     Int
+  alertedAt      DateTime  @default(now())
+  respondedAt    DateTime?
+
+  incident  Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  volunteer User     @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+
+  @@unique([incidentId, volunteerId])
+  @@index([incidentId, status])
+  @@index([volunteerId, status])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SmsOutbox {
+  id         String    @id @default(cuid())
+  incidentId String?
+  toPhone    String
+  body       String
+  provider   String    @default("MOCK")
+  status     String    @default("QUEUED")
+  createdAt  DateTime  @default(now())
+  sentAt     DateTime?
+
+  incident Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([incidentId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  incidentId String?
+  actorType  String
+  actorId    String?
+  action     String
+  meta       String?
+  createdAt  DateTime @default(now())
+
+  incident Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([incidentId, createdAt])
+  @@index([actorType, createdAt])
+}
+
+model ReporterStat {
+  ipHash           String    @id
+  incidents        Int       @default(0)
+  falseAlarms      Int       @default(0)
+  lastIncidentAt   DateTime?
+  lastFalseAlarmAt DateTime?
+  blockedUntil     DateTime?
+  createdAt        DateTime  @default(now())
+}

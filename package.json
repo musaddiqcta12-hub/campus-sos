@@ -1,0 +1,23 @@
+{
+  "name": "campus-sos",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c red,cyan \"npm run dev -w apps/server\" \"npm run dev -w apps/web\"",
+    "setup": "npm install && npm run db:push && npm run db:seed",
+    "db:push": "npm run db:push -w apps/server",
+    "db:seed": "npm run db:seed -w apps/server",
+    "db:studio": "npm run db:studio -w apps/server",
+    "test": "npm test -w apps/server",
+    "smoke": "node scripts/smoke.mjs",
+    "build": "npm run build -w apps/web && npm run build -w apps/server",
+    "start": "npm run start -w apps/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

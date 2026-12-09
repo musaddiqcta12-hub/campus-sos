@@ -1,0 +1,20 @@
+{
+  "name": "CampusSOS — Campus Emergency Response",
+  "short_name": "CampusSOS",
+  "description": "90-second campus emergency response: scan a QR, alert 3 nearby trained volunteers.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08080a",
+  "theme_color": "#e11d2e",
+  "categories": ["medical", "safety", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
